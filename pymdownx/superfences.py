@@ -478,32 +478,6 @@ class SuperFencesBlockPreprocessor(Preprocessor):
             self.empty_lines = 0
             self.code.append(ws + content)
 
-    def eval_quoted(self, ws, content, quote_level, start, end):
-        """Evaluate fence inside a blockquote."""
-
-        if quote_level > self.quote_level:
-            # Quote level exceeds the starting quote level
-            self.clear()
-        elif quote_level <= self.quote_level:
-            if content == '':
-                # Empty line is okay
-                self.code.append(ws + content)
-                self.empty_lines += 1
-            elif len(ws) < self.ws_len:
-                # Not indented enough
-                self.clear()
-            elif self.empty_lines and quote_level < self.quote_level:
-                # Quote levels don't match and we are signified
-                # the end of the block with an empty line
-                self.clear()
-            elif self.fence_end.match(content) is not None:
-                # End of fence
-                self.process_nested_block(ws, content, start, end)
-            else:
-                # Content line
-                self.empty_lines = 0
-                self.code.append(ws + content)
-
     def get_tab(self, code, title):
         """Wrap code in tab div."""
 
@@ -608,47 +582,6 @@ class SuperFencesBlockPreprocessor(Preprocessor):
         self.ws_virtual_len = len(ws)
 
         return ws
-
-    def parse_options(self, string, allow_class_id=False):
-        """Get options."""
-
-        okay = True
-
-        self.options = {}
-        for m in RE_OPTIONS.finditer(string):
-            if m.group('class_id'):
-                if not allow_class_id:
-                    return False
-                item = m.group('class_id')
-                if item.startswith('.'):
-                    self.classes.append(item[1:])
-                else:
-                    self.id = item[1:]
-            else:
-                key = m.group('key')
-                value = m.group('value')
-                if value is None:
-                    value = True
-                self.options[key] = value
-
-        # Global options (remove as we handle them)
-        if 'tab' in self.options:
-            warnings.warn(MSG_TAB_DEPRECATION, PymdownxDeprecationWarning)
-            self.tab = self.options['tab']
-            if not self.tab or self.tab is True:
-                self.tab = self.lang
-            if not self.tab:
-                self.tab = '%(tab_title)s'
-            del self.options['tab']
-
-        # Run per language validator
-        for entry in reversed(self.extension.superfences):
-            if entry["test"](self.lang):
-                validator = entry.get("validator", functools.partial(_validator, validator=default_validator))
-                okay = validator(self.lang, self.options)
-                break
-
-        return okay
 
     def search_nested(self, lines):
         """Search for nested fenced blocks."""
@@ -835,20 +768,6 @@ class SuperFencesBlockPreprocessor(Preprocessor):
             else:
                 new_lines.append(line)
         return new_lines
-
-    def run(self, lines):
-        """Search for fenced blocks."""
-
-        self.get_hl_settings()
-        self.clear()
-        self.stack = []
-        self.disabled_indented = self.config.get("disable_indented_code_blocks", False)
-        self.preserve_tabs = self.config.get("preserve_tabs", False)
-        self.legacy_tab_classes = self.config.get("legacy_tab_classes", False)
-
-        if self.preserve_tabs:
-            lines = self.restore_raw_text(lines)
-        return self.search_nested(lines)
 
 
 class SuperFencesRawBlockPreprocessor(SuperFencesBlockPreprocessor):
